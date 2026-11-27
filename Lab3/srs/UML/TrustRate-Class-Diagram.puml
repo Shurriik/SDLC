@@ -1,0 +1,228 @@
+@startuml
+title TrustRate — Диаграмма классов
+skinparam classAttributeIconSize 0
+hide empty methods
+
+package "Пользовательский контур" {
+  class User {
+    - id: UUID
+    - email: String
+    - passwordHash: String
+    - role: UserRole
+    - status: AccountStatus
+    + register(): void
+    + authenticate(): boolean
+    + changeRole(role: UserRole): void
+  }
+
+  class UserProfile {
+    - id: UUID
+    - displayName: String
+    - rating: Decimal
+    - completedDeals: Integer
+    - verificationLevel: Integer
+    + updateProfile(): void
+    + getPublicData(): ProfileView
+  }
+
+  enum UserRole {
+    GUEST
+    USER
+    MODERATOR
+    ADMIN
+  }
+
+  enum AccountStatus {
+    ACTIVE
+    SUSPENDED
+    DELETED
+  }
+}
+
+package "Сделки и отзывы" {
+  class Deal {
+    - id: UUID
+    - createdAt: DateTime
+    - completedAt: DateTime
+    - status: DealStatus
+    - escrowAmount: Decimal
+    + start(): void
+    + confirmCompletion(userId: UUID): void
+    + cancel(reason: String): void
+    + sendToReview(reason: String): void
+  }
+
+  enum DealStatus {
+    CREATED
+    IN_PROGRESS
+    COMPLETED
+    CANCELLED
+    UNDER_REVIEW
+  }
+
+  class Review {
+    - id: UUID
+    - score: Integer
+    - comment: String
+    - status: ReviewStatus
+    - createdAt: DateTime
+    - publishedAt: DateTime
+    + validate(): boolean
+    + publish(): void
+    + hide(reason: String): void
+  }
+
+  enum ReviewStatus {
+    PENDING
+    PUBLISHED
+    UNDER_REVIEW
+    HIDDEN
+  }
+}
+
+package "Доверие и безопасность" {
+  class TrustAccount {
+    - id: UUID
+    - balance: Decimal
+    - blockedAmount: Decimal
+    + getAvailableBalance(): Decimal
+    + block(amount: Decimal): void
+    + release(amount: Decimal): void
+    + debit(amount: Decimal): void
+  }
+
+  class TrustTransaction {
+    - id: UUID
+    - type: TransactionType
+    - amount: Decimal
+    - reason: String
+    - createdAt: DateTime
+    + record(): void
+  }
+
+  enum TransactionType {
+    ACCRUAL
+    ESCROW_BLOCK
+    ESCROW_RELEASE
+    PENALTY
+    ADJUSTMENT
+  }
+
+  class VerificationRequest {
+    - id: UUID
+    - level: Integer
+    - status: VerificationStatus
+    - submittedAt: DateTime
+    - decisionReason: String
+    + submit(): void
+    + approve(moderatorId: UUID): void
+    + reject(reason: String): void
+  }
+
+  enum VerificationStatus {
+    PENDING
+    APPROVED
+    REJECTED
+  }
+
+  class Complaint {
+    - id: UUID
+    - category: String
+    - description: String
+    - status: String
+    - createdAt: DateTime
+    + submit(): void
+  }
+
+  class ModerationCase {
+    - id: UUID
+    - reason: String
+    - status: String
+    - decision: String
+    + assign(moderatorId: UUID): void
+    + resolve(decision: String): void
+  }
+
+  class Appeal {
+    - id: UUID
+    - reason: String
+    - status: String
+    - createdAt: DateTime
+    + submit(): void
+    + resolve(decision: String): void
+  }
+
+  class AuditEvent {
+    - id: UUID
+    - eventType: String
+    - actorId: UUID
+    - objectId: UUID
+    - createdAt: DateTime
+    + write(): void
+  }
+}
+
+package "Прикладные сервисы" {
+  class DealService {
+    + createDeal(): Deal
+    + changeStatus(): void
+    + completeDeal(): void
+  }
+
+  class ReviewService {
+    + createReview(): Review
+    + validateEligibility(): boolean
+    + publishEligibleReviews(): void
+  }
+
+  class RatingService {
+    + calculateRating(userId: UUID): Decimal
+  }
+
+  class TrustCurrencyService {
+    + accrue(): void
+    + blockEscrow(): void
+    + settleEscrow(): void
+  }
+
+  class AntiFraudService {
+    + inspectActivity(): boolean
+    + createModerationCase(): void
+  }
+}
+
+User "1" *-- "1" UserProfile : профиль
+User "1" *-- "1" TrustAccount : счёт TC
+User "1" -- "0..*" VerificationRequest : подаёт
+User "1" -- "0..*" Complaint : создаёт
+User "1" -- "0..*" Appeal : подаёт
+User "1" -- "0..*" AuditEvent : инициирует
+
+User "1" -- "0..*" Deal : участник A
+User "1" -- "0..*" Deal : участник B
+Deal "1" *-- "0..*" Review : отзывы
+User "1" -- "0..*" Review : автор
+User "1" -- "0..*" Review : получатель
+
+TrustAccount "1" *-- "0..*" TrustTransaction : журнал
+Deal "1" -- "0..*" TrustTransaction : основание
+Complaint "1" -- "0..1" ModerationCase : рассматривается
+ModerationCase "1" -- "0..*" Appeal : обжалование
+ModerationCase "0..*" --> "1" User : модератор
+
+DealService ..> Deal
+ReviewService ..> Review
+ReviewService ..> Deal
+RatingService ..> Review
+TrustCurrencyService ..> TrustAccount
+TrustCurrencyService ..> TrustTransaction
+AntiFraudService ..> Review
+AntiFraudService ..> ModerationCase
+
+User --> UserRole
+User --> AccountStatus
+Deal --> DealStatus
+Review --> ReviewStatus
+TrustTransaction --> TransactionType
+VerificationRequest --> VerificationStatus
+@enduml

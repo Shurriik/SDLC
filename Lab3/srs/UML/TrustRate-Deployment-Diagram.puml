@@ -1,0 +1,45 @@
+@startuml
+title TrustRate — Диаграмма развёртывания
+skinparam componentStyle uml2
+
+node "Устройство пользователя" as Client {
+  artifact "Web Browser" as Browser
+}
+
+node "Сервер приложения" as AppHost {
+  node "Java Runtime Environment" as JVM {
+    artifact "TrustRate.jar\n(Spring Boot)" as AppArtifact
+  }
+}
+
+node "Сервер базы данных" as DBHost {
+  database "PostgreSQL\nTrustRate Database" as DB
+  artifact "Database schema\nand migrations" as Migrations
+}
+
+cloud "Внешние сервисы" as External {
+  node "Email Provider" as Email
+  node "SMS Gateway" as SMS
+}
+
+Browser --> AppArtifact : HTTPS / REST + HTML
+AppArtifact --> DB : JDBC / SQL
+AppArtifact --> Email : SMTP / HTTPS API
+AppArtifact --> SMS : HTTPS API
+Migrations ..> DB : создание и обновление схемы
+
+note right of AppArtifact
+Сборка приложения:
+Maven package
+Запуск:
+java -jar TrustRate.jar
+end note
+
+note bottom of DB
+PostgreSQL хранит:
+пользователей, профили,
+сделки, отзывы, TC,
+верификацию, модерацию,
+аудит.
+end note
+@enduml

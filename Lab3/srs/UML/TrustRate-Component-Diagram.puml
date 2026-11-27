@@ -1,0 +1,96 @@
+
+@startuml
+title TrustRate — Диаграмма компонентов
+
+left to right direction
+skinparam componentStyle uml2
+skinparam linetype ortho
+skinparam shadowing false
+
+actor "Пользователь / Модератор /\nАдминистратор" as Actor
+
+component "Web Browser" as Browser
+
+component "Spring Boot Web Application" as App {
+  component "Thymeleaf UI" as UI
+  component "Controllers\n(HTTP endpoints)" as Controllers
+  component "Security\n(Spring Security)" as Security
+
+  component "Application Services" as Services {
+    component "User & Profile Service" as UserSvc
+    component "Deal Service" as DealSvc
+    component "Review Service" as ReviewSvc
+    component "Rating Service" as RatingSvc
+    component "Trust Currency Service" as TCSvc
+    component "Verification Service" as VerifySvc
+    component "AntiFraud Service" as FraudSvc
+    component "Moderation & Appeal Service" as ModSvc
+    component "Audit & Notification Service" as AuditSvc
+  }
+
+  component "Repositories\n(Spring Data JPA)" as Repositories
+  component "Domain Model" as Domain
+}
+
+database "PostgreSQL" as DB
+cloud "Email Provider\n(SMTP/API)" as Email
+cloud "SMS Gateway\n(API)" as SMS
+
+' Взаимодействие с пользователем
+Actor --> Browser
+Browser --> UI : HTTPS
+UI --> Controllers
+Controllers --> Security
+
+' Контроллеры вызывают соответствующие сервисы
+Controllers --> UserSvc
+Controllers --> DealSvc
+Controllers --> ReviewSvc
+Controllers --> TCSvc
+Controllers --> VerifySvc
+Controllers --> ModSvc
+
+' Взаимодействие сервисов друг с другом
+DealSvc --> ReviewSvc
+DealSvc --> TCSvc
+ReviewSvc --> RatingSvc
+ReviewSvc --> FraudSvc
+FraudSvc --> ModSvc
+VerifySvc --> AuditSvc
+ModSvc --> AuditSvc
+
+' Доступ сервисов к модели и репозиториям
+UserSvc --> Domain
+DealSvc --> Domain
+ReviewSvc --> Domain
+RatingSvc --> Domain
+TCSvc --> Domain
+VerifySvc --> Domain
+FraudSvc --> Domain
+ModSvc --> Domain
+
+UserSvc --> Repositories
+DealSvc --> Repositories
+ReviewSvc --> Repositories
+RatingSvc --> Repositories
+TCSvc --> Repositories
+VerifySvc --> Repositories
+FraudSvc --> Repositories
+ModSvc --> Repositories
+AuditSvc --> Repositories
+
+' Работа с базой данных
+Repositories --> DB : JDBC / SQL
+
+' Внешние сервисы
+VerifySvc --> Email : подтверждение email
+VerifySvc --> SMS : SMS-код
+
+note bottom of Services
+Бизнес-правила сосредоточены
+в сервисном слое.
+Контроллеры не обращаются
+к БД напрямую.
+end note
+
+@enduml
